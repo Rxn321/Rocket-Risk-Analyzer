@@ -1,0 +1,140 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+import failures
+import sensitivity
+import engine
+
+st.set_page_config(page_title="Rocket Risk Analyzer", layout="wide")
+st.caption("Rocket Risk Analyzer    /    OPENROCKET 24.12")
+st.title("Rocket Risk Analyzer")
+st.write("Explore how wind, mass and parachute drag affect landing distance and ground impact speed.")
+st.info("Only two recovery limits are checked. Results cannot establish flight safety or certification eligibility.")
+file = st.sidebar.file_uploader("Trusted local design", type=["ork"])
+try:
+    with st.spinner("Loading OpenRocket and motor database…"):
+        source = file.getvalue() if file else engine.example()
+        doc, warnings = engine.load(source)
+except Exception as exc:
+    st.error(f"Could not load design. {exc}")
+    st.stop()
+if not file:
+    st.sidebar.caption("Using OpenRocket’s bundled example.")
+st.sidebar.subheader(str(doc.getRocket().getName()))
+for warning in warnings:
+    st.warning(warning)
+sims = list(doc.getSimulations())
+if not sims:
+    st.error("Save a simulation in OpenRocket first.")
+    st.stop()
+idx = st.sidebar.selectbox("Simulation", range(len(sims)), format_func=lambda i: str(sims[i].getName()))
+sim = sims[idx]
+opts = sim.getOptions()
+if str(opts.getWindModelType()) != "AVERAGE":
+    st.error("Select a simulation with the average wind model.")
+    st.stop()
+base = float(opts.getWindSpeedAverage())
+chutes = engine.parachutes(sim)
+chute_idx = 0
+if len(chutes) > 1:
+    chute_idx = st.sidebar.selectbox("Parachute to vary", range(len(chutes)),
+        format_func=lambda i: f"{i+1}. {chutes[i].getName()}")
+with st.sidebar.form("settings"):
+    st.subheader("Design uncertainty")
+    st.caption(f"Structure · {engine.structure_mass(sim)*1000:.2f} g excluding motors. Independent uniform ranges.")
+    mass_pct = st.number_input("Structure mass ± (%)", 0., 90., 0., help="Scale component masses together. Motors stay unchanged.")
+    cd_pct = 0.
+    if chutes:
+        chute = chutes[chute_idx]
+        st.caption(f"{chute.getName()} · {chute.getDiameter()*100:.1f} cm · Cd {chute.getCD():.3f}")
+        cd_pct = st.number_input("Parachute drag coefficient ± (%)", 0., 90., 0.,
+            help="Sample a fixed drag coefficient per trial. Zero preserves the file model.")
+    st.subheader("Wind sampling")
+    st.caption(f"Uniform around the file average of {base:.2f} m/s, clipped at zero.")
+    spread = st.number_input("Wind variation ± (m/s)", 0., value=1.)
+    count = st.number_input("Trials", 1, 10000, 50)
+    seed = st.number_input("Sampling seed", 0, value=42)
+    st.subheader("Illustrative limits")
+    radius = st.number_input("Recovery radius (m)", 1., value=25.)
+    limit = st.number_input("Max impact speed (m/s)", 0., value=6.)
+    run = st.form_submit_button("Run simulations", type="primary")
+import hashlib
+from envelopes import Envelopes, CHANNELS
+
+settings = (hashlib.sha256(source).digest(), idx, chute_idx, mass_pct, cd_pct,
+            spread, count, seed, radius, limit)
+if run:
+    progress = st.progress(0)
+    profiles = Envelopes()
+    rows = []
+    try:
+        trial_doc, _ = engine.load(source)
+        for row in engine.flights(trial_doc.getSimulation(idx), count, max(0., base-spread),
+                                  base+spread, seed, mass_pct, cd_pct, chute_idx, profiles):
+            rows.append(row)
+            progress.progress(len(rows)/count)
+    except Exception as exc:
+        st.error(f"Batch stopped after {len(rows)} completed trials. {exc}")
+        st.stop()
+    progress.empty()
+    st.session_state.batch = settings, rows, profiles
+if "batch" not in st.session_state or st.session_state.batch[0] != settings:
+    st.write("Review the settings in the sidebar, then select **Run simulations**.")
+    st.stop()
+_, rows, profiles = st.session_state.batch
+df = pd.DataFrame(rows)
+outside = df.drift > radius
+fast = df.speed > limit
+passed = ~(outside | fast)
+df["status"] = passed.map({True:"Within both limits", False:"Limit exceeded"})
+df["reason"] = failures.classify(outside, fast)
+series = failures.convergence(passed)
+a,b,c = st.columns(3)
+a.metric("Within both limits", f"{passed.mean():.1%}")
+a.caption(f"95% sampling interval {series[2][-1]:.1%} to {series[3][-1]:.1%}")
+b.metric("Outside radius", f"{outside.sum()} / {count}")
+c.metric("Above speed limit", f"{fast.sum()} / {count}")
+st.caption("Counts can overlap. OpenRocket warnings do not change these two checks.")
+if df.warnings.any():
+    st.warning("Review OpenRocket warnings in the trial table.")
+fig = px.scatter(df, x="x", y="y", color="status", hover_data=["trial","wind","structure_kg","parachute_cd","speed","drift"],
+                 labels={"x":"X displacement (m)", "y":"Y displacement (m)"},
+                 color_discrete_map={"Within both limits":"#109982","Limit exceeded":"#e05c40"})
+fig.add_shape(type="circle", x0=-radius, y0=-radius, x1=radius, y1=radius,
+              line=dict(color="#8192a5", dash="dot"))
+fig.add_scatter(x=[0], y=[0], mode="markers", marker=dict(symbol="cross",size=12), name="Launch")
+fig.update_yaxes(scaleanchor="x", scaleratio=1)
+landing, breakdown, curves, sensitivity_tab = st.tabs(["Landing map", "Failure analysis", "Flight envelopes", "Sensitivity"])
+with breakdown:
+    failures.render(df, radius, limit, series)
+landing.plotly_chart(fig)
+with sensitivity_tab:
+    st.subheader("Which inputs track recovery outcomes?")
+    st.write("Inputs are ranked by the strength of their Spearman correlation. Positive values mean higher inputs tend to accompany higher outcomes. Negative values mean the opposite.")
+    fixed = [name for key, name in sensitivity.INPUTS.items() if df[key].nunique() < 2]
+    if fixed:
+        st.caption("Fixed or unavailable inputs omitted · " + ", ".join(fixed))
+    if count < 3:
+        st.info("Run at least three trials to calculate correlations.")
+    elif len(fixed) == len(sensitivity.INPUTS):
+        st.info("Increase at least one variation setting and run again.")
+    else:
+        for col, (key, label) in zip(st.columns(2), [("drift", "Landing drift"), ("speed", "Impact speed")]):
+            col.markdown(f"**{label}**")
+            scores = sensitivity.rankings(df, key)
+            if scores.empty:
+                col.info("This outcome did not vary.")
+            else:
+                col.plotly_chart(sensitivity.chart(scores), key=f"sensitivity_{key}")
+    st.caption(f"Based on {count:,} trials and your chosen ranges. Small batches can give unstable rankings. Correlation can miss curved relationships and does not establish causation.")
+with curves:
+    st.caption("Shading spans the 5th to 95th percentiles at each time. Landed flights drop out. Hover to see the sample count. Positive vertical values point upward.")
+    for i, label in enumerate(CHANNELS):
+        st.subheader(label)
+        try:
+            st.plotly_chart(profiles.chart(i))
+        except ValueError as exc:
+            st.warning(str(exc))
+st.caption("Distances in metres and speeds in m/s. The seed repeats sampled inputs. Flight outputs may vary.")
+st.download_button("Export trials", df.to_csv(index=False), "recovery.csv", "text/csv", on_click="ignore")
+st.dataframe(df)
