@@ -1,4 +1,4 @@
-# Rocket Risk Analyzer
+﻿# Rocket Risk Analyzer
 Vibe coded project for my cert
 
 ## Rocket Risk Analyzer local preview
@@ -39,7 +39,7 @@ From the project root with the virtual environment installed, run each check
 in its own Python process so the engine and dashboard can each start Java.
 
 ```powershell
-foreach ($check in 'test_envelopes','test_failures','test_sensitivity','test_geography','test_report','test_engine','smoke') {
+foreach ($check in 'test_envelopes','test_failures','test_sensitivity','test_geography','test_report','test_units','test_engine','smoke') {
     .\.venv\Scripts\python.exe -m "tests.$check"
     if ($LASTEXITCODE -ne 0) { throw "$check failed" }
 }
@@ -64,7 +64,7 @@ The app checks the resulting OpenRocket structural mass each trial and stops
 if the requested scaling cannot be reproduced. Parachute variation samples
 a constant Cd for the selected canopy around its imported value, leaving
 diameter and deployment unchanged. Both draws are independent and uniform.
-Each batch uses a disposable copy. CSV columns structure_kg and parachute_cd
+Each batch uses a disposable copy. CSV columns for structural mass and parachute_cd
 record the trial inputs. No reliability or manufacturing tolerances are assumed.
 
 ### Flight envelopes
@@ -143,3 +143,14 @@ is a reference point, not a verified address or jurisdiction.
 Place names come from [GeoNames](https://www.geonames.org/) via geonamescache
 using its cities1000 dataset, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 The lookup runs locally. Satellite imagery still requires external tile requests.
+
+### Units
+
+Switch **Imperial units** on in the sidebar for feet, ft/s, ft/s², mph for wind,
+pounds for structural mass, inches for parachutes and miles for distance to town.
+Metric is the default. Switching display units preserves the batch and saved
+comparisons. OpenRocket and recovery checks use the original SI values.
+
+Trial and comparison CSV exports include units in measurement column headers.
+The PDF uses the current display units. If you edit an input, select Run
+simulations to generate a new batch.

@@ -1,4 +1,4 @@
-﻿"""Presentation shared by the design preview and the results page."""
+"""Presentation shared by the design preview and the results page."""
 from html import escape
 from base64 import b64encode
 import streamlit as st
@@ -51,13 +51,13 @@ def header():
     st.sidebar.header("Simulation setup")
 
 
-def preview(name, simulation, grams, base, chute):
+def preview(name, simulation, kg, base, chute, u):
     st.subheader(name, anchor=False)
     specs = [
         ("Simulation", simulation),
-        ("Structure without motors", f"{grams:,.2f} g"),
-        ("Selected parachute", f"{chute.getDiameter()*100:g} cm · Cd {chute.getCD():g}" if chute is not None else "None"),
-        ("Mean wind from file", f"{base:g} m/s"),
+        ("Structure without motors", u.mass.format(kg)),
+        ("Selected parachute", f"{u.diameter.format(chute.getDiameter())} · Cd {chute.getCD():g}" if chute is not None else "None"),
+        ("Mean wind from file", u.wind.format(base)),
     ]
     cells = "".join(f'<div class="rr-cell"><span>{label}</span><b>{escape(str(value))}</b></div>'
                     for label, value in specs)

@@ -31,21 +31,21 @@ def warning_counts(messages):
 
 
 @st.fragment
-def inspect_trial(failed, radius, limit):
+def inspect_trial(failed, radius, limit, u):
     trial = st.selectbox("Inspect a failed trial", failed.trial.tolist(),
                          format_func=lambda i: f"Trial #{i}")
     row = failed.loc[failed.trial == trial].iloc[0]
     st.write(f"**{row.reason}**")
-    st.write(f"Drift {row.drift:.2f} m (limit {radius:g} m) · "
-             f"Impact speed {row.speed:.2f} m/s (limit {limit:g} m/s)")
+    st.write(f"Drift {u.length.format(row.drift)} (limit {u.length.format(radius)}) · "
+             f"Impact speed {u.speed.format(row.speed)} (limit {u.speed.format(limit)})")
     cd = "unavailable" if row.parachute_cd is None else f"{row.parachute_cd:.3f}"
-    st.caption(f"Wind {row.wind:.2f} m/s · Structure {row.structure_kg*1000:.2f} g · "
-               f"Parachute Cd {cd} · Apogee {row.apogee:.2f} m")
+    st.caption(f"Wind {u.wind.format(row.wind)} · Structure {u.mass.format(row.structure_kg)} · "
+               f"Parachute Cd {cd} · Apogee {u.length.format(row.apogee)}")
     if row.warnings:
         st.text(row.warnings)
 
 
-def render(df, radius, limit, series):
+def render(df, radius, limit, series, u):
     failed = df[df.reason != "Passed"]
     st.subheader(f"{len(failed):,} of {len(df):,} trials exceeded a recovery limit")
     if not failed.empty:
@@ -58,7 +58,7 @@ def render(df, radius, limit, series):
                             xaxis_title="Trials", yaxis_autorange="reversed")
         theme.plot(chart, target=left)
         with right:
-            inspect_trial(failed, radius, limit)
+            inspect_trial(failed, radius, limit, u)
     st.subheader("OpenRocket warnings")
     warnings = warning_counts(df.warnings)
     if warnings:

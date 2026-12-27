@@ -1,15 +1,16 @@
-﻿"""One-page recovery summary, built entirely from a completed batch."""
+"""One-page recovery summary, built entirely from a completed batch."""
 from io import BytesIO
 
 from reportlab.pdfgen.canvas import Canvas
 
+from .units import METRIC
 from .failures import REASONS, convergence
 
 INK, MUTED, TEAL, RED = "#132f43", "#435f70", "#08786d", "#bd4633"
 PALE, GRID = "#f1f6f7", "#cbdadd"
 
 
-def build_pdf(df, summary, *, mass_g, diameter_cm, cd, import_warnings=0):
+def build_pdf(df, summary, *, mass_g, diameter_cm, cd, import_warnings=0, units=METRIC):
     output = BytesIO()
     c = Canvas(output, pagesize=(612, 792))
     c.setTitle("Rocket Risk Analyzer | Recovery report")
@@ -69,7 +70,7 @@ def build_pdf(df, summary, *, mass_g, diameter_cm, cd, import_warnings=0):
     text(49, 528, "N", 9, INK, True)
     text(38, 299, "Pass", 10, TEAL, True)
     text(77, 299, "Fail", 10, RED, True)
-    text(112, 299, f"+ Launch    /    {radius:g} m radius", 9, MUTED)
+    text(112, 299, f"+ Launch    /    {units.length.format(radius)} radius", 9, MUTED)
     for i, reason in enumerate(REASONS):
         count = int((df.reason == reason).sum())
         y = 528 - 39*i
@@ -84,20 +85,20 @@ def build_pdf(df, summary, *, mass_g, diameter_cm, cd, import_warnings=0):
                                      ("Drift", "Mean drift (m)")]):
         y = 353 - 23*i
         text(318, y, label, 10, MUTED)
-        unit = "m/s" if i == 1 else "m"
-        text(464, y, f"{summary[key]:,.2f} {unit}", 11, INK, True)
+        unit = units.speed if i == 1 else units.length
+        text(464, y, unit.format(summary[key]), 11, INK, True)
 
     box(38, 278, 536, 1, GRID)
     text(38, 252, "Configuration and assumptions", 15, INK, True)
-    canopy = "None" if cd is None else f'{summary["Parachute"]} / {diameter_cm:g} cm / Cd {cd:g}'
+    canopy = "None" if cd is None else f'{summary["Parachute"]} / {units.diameter.format(diameter_cm/100)} / Cd {cd:g}'
     fields = [
-        ("Structure without motors", f"{mass_g:,.2f} g"),
+        ("Structure without motors", units.mass.format(mass_g/1000)),
         ("Selected parachute", canopy),
         ("Mass variation", f"+/- {summary['Mass ± (%)']:g}%"),
         ("Drag coefficient variation", f"+/- {summary['Cd ± (%)']:g}%"),
-        ("Mean wind range", f"{summary['Min wind (m/s)']:g} - {summary['Max wind (m/s)']:g} m/s"),
-        ("Maximum impact speed", f"{limit:g} m/s"),
-        ("Recovery radius", f"{radius:g} m"),
+        ("Mean wind range", f"{units.wind(summary['Min wind (m/s)']):.2f} - {units.wind.format(summary['Max wind (m/s)'])}"),
+        ("Maximum impact speed", units.speed.format(limit)),
+        ("Recovery radius", f"{units.length.format(radius)}"),
         ("Sampling seed", summary["Seed"])]
     for i, (label, value) in enumerate(fields):
         x, y = 38 + (i//4)*280, 230 - (i%4)*22

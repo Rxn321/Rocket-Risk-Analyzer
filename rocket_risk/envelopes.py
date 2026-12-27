@@ -1,7 +1,9 @@
-﻿import numpy as np
+import numpy as np
 import plotly.graph_objects as go
 
-CHANNELS = ("Altitude (m)", "Vertical velocity (m/s)", "Vertical acceleration (m/s²)")
+from .units import METRIC
+
+CHANNELS = METRIC.channels()
 
 
 class Envelopes:
@@ -44,8 +46,9 @@ class Envelopes:
         bounds[:, ~valid] = np.nan
         return self.times(width), count, bounds
 
-    def chart(self, index):
-        t, n, (low, mid, high) = self.bands(index)
+    def chart(self, index, units=METRIC):
+        t, n, percentiles = self.bands(index)
+        low, mid, high = units.length(percentiles)
         fig = go.Figure()
         for name, y, fill in [("5th percentile", low, None), ("5th–95th percentile", high, "tonexty")]:
             fig.add_scatter(x=t, y=y, mode="lines", line=dict(width=0),
@@ -57,6 +60,6 @@ class Envelopes:
                         hovertemplate=("Time %{x:.3f} s<br>Median %{y:.2f}<br>"
                                        "P5–P95 %{customdata[0]:.2f} to %{customdata[1]:.2f}"
                                        "<br>Flights %{customdata[2]:.0f}<extra></extra>"))
-        fig.update_layout(height=345, xaxis_title="Elapsed time (s)", yaxis_title=CHANNELS[index],
+        fig.update_layout(height=345, xaxis_title="Elapsed time (s)", yaxis_title=units.channels()[index],
                           margin=dict(t=30, b=40), legend=dict(orientation="h", y=1.12))
         return fig

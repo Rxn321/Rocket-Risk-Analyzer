@@ -1,4 +1,4 @@
-﻿"""Session-only comparisons of completed recovery batches."""
+"""Session-only comparisons of completed recovery batches."""
 import pandas as pd
 import streamlit as st
 
@@ -22,7 +22,7 @@ def summarize(df, radius, limit):
     }
 
 
-def render(current=None):
+def render(current=None, *, units):
     saved = st.session_state.setdefault("comparisons", {})
     if current is None and not saved:
         return
@@ -48,6 +48,7 @@ def render(current=None):
         inputs = ["Trials", "Seed", "Min wind (m/s)", "Max wind (m/s)", "Mass ± (%)", "Cd ± (%)"]
         if table[inputs].nunique().max() > 1:
             st.info("Trial counts, seeds or sampling ranges differ. Compare the settings before attributing differences to design.")
+    table = units.comparisons(table)
     st.dataframe(table.round(3).T.astype(str), width="stretch")
     st.caption("Failure totals count each failed trial once. The two individual checks include overlaps.")
     st.download_button("Export comparison", table.to_csv(), "comparison.csv", "text/csv",

@@ -1,9 +1,10 @@
-﻿"""Geographic display of OpenRocket's local east/north offsets."""
+"""Geographic display of OpenRocket's local east/north offsets."""
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
 from .tiles import mosaic
+from .units import METRIC
 from . import location, theme
 
 EARTH_M = 6371008.8
@@ -21,7 +22,7 @@ def project(lat, lon, east, north):
     return np.degrees(dest), lon + np.degrees(delta)
 
 
-def chart(df, radius, lat, lon, extent, heat):
+def chart(df, radius, lat, lon, extent, heat, u=METRIC):
     fig = go.Figure()
     if heat:
         bins = dict(start=-extent, end=extent, size=extent/30)
@@ -39,14 +40,14 @@ def chart(df, radius, lat, lon, extent, heat):
             y, x = project(lat, lon, subset.x.to_numpy(), subset.y.to_numpy())
             fig.add_scatter(x=subset.x, y=subset.y, name=label, mode="markers",
                 marker=dict(color=color, size=9, opacity=.9, line=dict(width=.7,color="#172436")),
-                customdata=np.column_stack([subset.trial, subset.drift, subset.speed, y, x]),
-                hovertemplate=("Trial %{customdata[0]:.0f}<br>Drift %{customdata[1]:.1f} m"
-                               "<br>Impact %{customdata[2]:.2f} m/s"
+                customdata=np.column_stack([subset.trial, u.length(subset.drift), u.speed(subset.speed), y, x]),
+                hovertemplate=("Trial %{customdata[0]:.0f}<br>Drift %{customdata[1]:.1f} " + u.length.label +
+                               "<br>Impact %{customdata[2]:.2f} " + u.speed.label +
                                "<br>%{customdata[3]:.6f}, %{customdata[4]:.6f}<extra></extra>"))
     angles = np.linspace(0, 2*np.pi, 181)
     fig.add_scatter(x=radius*np.cos(angles), y=radius*np.sin(angles),
                     mode="lines", line=dict(color="#ffc547", width=3),
-                    name=f"{radius:g} m boundary", hoverinfo="skip")
+                    name=f"{u.length.format(radius)} boundary", hoverinfo="skip")
     fig.add_scatter(x=[0], y=[0], mode="markers", name="Launch",
                     marker=dict(size=12, color="white", line=dict(width=3,color="#172436")),
                     hovertemplate="Launch<extra></extra>")
@@ -60,7 +61,7 @@ def chart(df, radius, lat, lon, extent, heat):
 
 
 @st.fragment
-def render(df, radius, lat, lon, key):
+def render(df, radius, lat, lon, key, u=METRIC):
     st.caption("Online maps request tiles from external providers, revealing the displayed area. The local scatter plot works offline.")
     if not st.toggle("Show geographic map", key=f"map-{key}"):
         return
@@ -74,12 +75,12 @@ def render(df, radius, lat, lon, key):
     name, country, km = location.nearest(lat, lon)
     source = "File coordinates" if origin == (lat, lon) else "Adjusted display location"
     st.markdown(f"**Map center** · {location.coordinates(lat, lon)}")
-    st.caption(f"{source} · Nearest listed town is {name}, {country} ({km:.1f} km away). "
+    st.caption(f"{source} · Nearest listed town is {name}, {country} ({u.region(km):.1f} {u.region.label} away). "
                "Place names from [GeoNames](https://www.geonames.org/).")
     layer = st.selectbox("Landing layer", ["Points", "Heatmap"])
     heat = layer == "Heatmap"
     extent = max(radius, df.drift.max(), 1) * 1.25
-    fig = chart(df, radius, lat, lon, extent, heat)
+    fig = chart(df, radius, lat, lon, extent, heat, u)
     with st.spinner("Loading map imagery..."):
         layer, missing, total = mosaic(lat, lon, extent)
     if missing < total:
