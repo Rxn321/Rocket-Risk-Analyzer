@@ -1,7 +1,9 @@
-﻿"""Geographic display of OpenRocket's local east/north offsets."""
+"""Geographic display of OpenRocket's local east/north offsets."""
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
+
+from .tiles import mosaic
 
 EARTH_M = 6371008.8
 
@@ -18,37 +20,41 @@ def project(lat, lon, east, north):
     return np.degrees(dest), lon + np.degrees(delta)
 
 
-def chart(df, radius, lat, lon, style, heat):
-    y, x = project(lat, lon, df.x.to_numpy(), df.y.to_numpy())
-    angles = np.linspace(0, 2*np.pi, 181)
-    by, bx = project(lat, lon, radius*np.cos(angles), radius*np.sin(angles))
+def chart(df, radius, lat, lon, extent, heat):
     fig = go.Figure()
     if heat:
-        fig.add_densitymap(lat=y, lon=x, radius=22, colorscale="Turbo",
-                           showscale=False, hoverinfo="skip", opacity=0.8)
+        bins = dict(start=-extent, end=extent, size=extent/30)
+        fig.add_histogram2d(x=df.x, y=df.y, xbins=bins, ybins=bins,
+            zsmooth="best", showscale=False, hoverinfo="skip",
+            colorscale=[[0,"rgba(21,140,228,0)"], [.15,"rgba(19,185,232,.55)"],
+                        [.55,"#ffc547"], [1,"#ff493d"]], zmin=0)
     else:
-        inside = df.drift.to_numpy() <= radius
+        inside = df.drift <= radius
         for mask, label, color in [(inside, "Inside radius", "#25d9a5"),
                                    (~inside, "Outside radius", "#ff594d")]:
             if not mask.any():
                 continue
-            fig.add_scattermap(lat=y[mask], lon=x[mask], name=label, mode="markers",
-                marker=dict(color=color, size=9, opacity=0.85),
-                customdata=df.loc[mask, ["trial", "drift", "speed"]].to_numpy(),
+            subset = df.loc[mask]
+            y, x = project(lat, lon, subset.x.to_numpy(), subset.y.to_numpy())
+            fig.add_scatter(x=subset.x, y=subset.y, name=label, mode="markers",
+                marker=dict(color=color, size=9, opacity=.9, line=dict(width=.7,color="#172436")),
+                customdata=np.column_stack([subset.trial, subset.drift, subset.speed, y, x]),
                 hovertemplate=("Trial %{customdata[0]:.0f}<br>Drift %{customdata[1]:.1f} m"
-                               "<br>Impact %{customdata[2]:.2f} m/s<extra></extra>"))
-    fig.add_scattermap(lat=by, lon=bx, name=f"{radius:g} m boundary",
-                       mode="lines", line=dict(color="#ffc547", width=3), hoverinfo="skip")
-    for size, color in [(17, "#172436"), (10, "#ffffff")]:
-        fig.add_scattermap(lat=[lat], lon=[lon], name="Launch", mode="markers",
-                           marker=dict(size=size, color=color), showlegend=size == 10,
-                           hovertemplate="Launch<extra></extra>")
-    extent = max(radius, df.drift.max(), 1)
-    zoom = np.log2(2*np.pi*EARTH_M*np.cos(np.radians(lat))*170/(512*extent))
-    fig.update_layout(map=dict(style=style, center=dict(lat=lat, lon=lon),
-                               zoom=float(np.clip(zoom, 0, 18))),
-                      height=535, margin=dict(l=0,r=0,t=0,b=0),
-                      legend=dict(orientation="h", y=-0.04))
+                               "<br>Impact %{customdata[2]:.2f} m/s"
+                               "<br>%{customdata[3]:.6f}, %{customdata[4]:.6f}<extra></extra>"))
+    angles = np.linspace(0, 2*np.pi, 181)
+    fig.add_scatter(x=radius*np.cos(angles), y=radius*np.sin(angles),
+                    mode="lines", line=dict(color="#ffc547", width=3),
+                    name=f"{radius:g} m boundary", hoverinfo="skip")
+    fig.add_scatter(x=[0], y=[0], mode="markers", name="Launch",
+                    marker=dict(size=12, color="white", line=dict(width=3,color="#172436")),
+                    hovertemplate="Launch<extra></extra>")
+    axis = dict(range=[-extent,extent], constrain="domain", showgrid=False,
+                zeroline=False, visible=False)
+    fig.update_layout(height=555, margin=dict(l=0,r=0,t=5,b=0),
+                      plot_bgcolor="#28394b", dragmode="pan",
+                      xaxis=axis, yaxis=dict(axis, scaleanchor="x",scaleratio=1),
+                      legend=dict(orientation="h",y=-.03))
     return fig
 
 
@@ -63,10 +69,20 @@ def render(df, radius, lat, lon, key):
                             format="%.6f", step=.001, key=f"lat-{key}")
     lon = right.number_input("Launch longitude (°)", -180., 180., float(lon),
                              format="%.6f", step=.001, key=f"lon-{key}")
-    base = left.selectbox("Basemap", ["Satellite", "Streets"])
-    layer = right.selectbox("Landing layer", ["Points", "Heatmap"])
+    layer = st.selectbox("Landing layer", ["Points", "Heatmap"])
     heat = layer == "Heatmap"
-    style = "satellite" if base == "Satellite" else "carto-positron"
-    st.plotly_chart(chart(df, radius, lat, lon, style, heat), key="landing-geographic")
+    extent = max(radius, df.drift.max(), 1) * 1.25
+    fig = chart(df, radius, lat, lon, extent, heat)
+    with st.spinner("Loading map imagery..."):
+        layer, missing, total = mosaic(lat, lon, extent)
+    if missing < total:
+        fig.add_layout_image(layer)
+    if missing:
+        st.warning(f"{missing} of {total} tiles unavailable. Dark areas show only the local overlay.")
+        st.button("Retry imagery")
+    st.plotly_chart(fig, key="landing-geographic", theme=None,
+                    config={"scrollZoom": True, "displaylogo": False})
+    st.caption("Satellite imagery by Esri World Imagery")
+    st.caption("North up. Scroll to zoom within this snapshot. Double-click to reset.")
     st.caption("Warmer colors show denser clusters at this zoom." if heat else
                "Point colors show radius containment only. Hover for impact speed and drift.")

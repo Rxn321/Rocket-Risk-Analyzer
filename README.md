@@ -7,6 +7,13 @@ Double-click run.cmd on Windows. Leave the terminal open while using the app.
 Try Run simulations with the bundled example, or upload a trusted .ork containing
 a saved simulation. First startup loads the motor database and may take a minute.
 
+### VS Code
+
+Open Rocket-Risk-Analyzer as the workspace folder. Use F5 with the Python
+Debugger extension and select Rocket Risk Analyzer, or run `.\run.cmd` in
+the integrated PowerShell terminal. Use the URL printed by the new process.
+Running app.py directly skips the Streamlit launcher.
+
 ### Fresh installation
 
 Use 64-bit Python 3.12 and OpenRocket 24.12 for Windows. If installed outside
@@ -106,9 +113,10 @@ The same seed repeats input draws but does not guarantee identical engine behavi
 
 ### Geographic landing map
 
-Under Landing map, enable Show geographic map to load online tiles. The
-[Plotly basemaps](https://plotly.com/python/tile-map-layers/) request imagery
-from external services for the visible region. Leave this off for local plots.
+Under Landing map, enable Show geographic map to load online tiles. Python
+fetches a satellite snapshot from Esri for the displayed region.
+The interactive overlay works without WebGL. Zoom stays within the snapshot.
+Missing tiles appear dark and can be retried. Leave this off for local plots.
 Check the launch coordinates because the file may contain defaults.
 The overlay uses [OpenRocket east/north offsets](https://github.com/openrocket/openrocket/blob/release-24.12/core/src/main/java/info/openrocket/core/util/GeodeticComputationStrategy.java)
 and a spherical Earth approximation. Editing the origin moves the overlay

@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 from rocket_risk import engine
 engine.start()
 from streamlit.testing.v1 import AppTest
@@ -16,6 +16,7 @@ assert df.structure_kg.nunique() > 1 and df.parachute_cd.nunique() > 1
 next(x for x in app.selectbox if x.label == "Inspect a failed trial").select(int(df.trial.iloc[1])).run()
 assert not app.exception and df.equals(next(t.value for t in app.dataframe if "trial" in t.value.columns))
 app.toggle[0].set_value(True).run()
+assert all(widget.label != "Basemap" for widget in app.selectbox)
 assert not app.exception and len(app.get("plotly_chart")) == 9
 next(x for x in app.selectbox if x.label == "Landing layer").select("Heatmap").run()
 assert not app.exception and len(app.get("plotly_chart")) == 9
