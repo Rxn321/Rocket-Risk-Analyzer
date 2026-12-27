@@ -192,13 +192,14 @@ def header():
     st.sidebar.header("Simulation setup")
 
 
-def preview(name, simulation, kg, base, chute, u):
+def preview(name, simulation, kg, base, chute, u, *, levels=()):
     st.subheader(name, anchor=False)
     specs = [
         ("Simulation", simulation),
         ("Structure without motors", u.mass.format(kg)),
         ("Selected parachute", f"{u.diameter.format(chute.getDiameter())} · Cd {chute.getCD():g}" if chute is not None else "None"),
-        ("Mean wind from file", u.wind.format(base)),
+        ("Wind at launch", f"{u.wind.format(base)} from {levels[0][2]:g}°") if levels
+        else ("Mean wind from file", u.wind.format(base)),
     ]
     cells = "".join(f'<div class="rr-cell"><span>{label}</span><b>{escape(str(value))}</b></div>'
                     for label, value in specs)

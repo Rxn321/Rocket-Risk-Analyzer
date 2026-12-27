@@ -96,7 +96,8 @@ def build_pdf(df, summary, *, mass_g, diameter_cm, cd, import_warnings=0, units=
         ("Selected parachute", canopy),
         ("Mass variation", f"+/- {summary['Mass ± (%)']:g}%"),
         ("Drag coefficient variation", f"+/- {summary['Cd ± (%)']:g}%"),
-        ("Mean wind range", f"{units.wind(summary['Min wind (m/s)']):.2f} - {units.wind.format(summary['Max wind (m/s)'])}"),
+        ("Launch wind range" if summary.get("Wind levels") else "Mean wind range",
+         f"{units.wind(summary['Min wind (m/s)']):.2f} - {units.wind.format(summary['Max wind (m/s)'])}"),
         ("Maximum impact speed", units.speed.format(limit)),
         ("Recovery radius", f"{units.length.format(radius)}"),
         ("Sampling seed", summary["Seed"])]
@@ -104,7 +105,12 @@ def build_pdf(df, summary, *, mass_g, diameter_cm, cd, import_warnings=0, units=
         x, y = 38 + (i//4)*280, 230 - (i%4)*22
         text(x, y, label, 9, MUTED)
         text(x+120, y, value, 9, INK, True, 136)
-    text(38, 137, "Wind, structural mass and parachute Cd use independent uniform draws within the stated ranges.", 10)
+    if summary.get("Wind levels"):
+        levels = summary["Wind levels"]
+        text(38, 137, f"{summary['Wind mode']} / {len(levels)} level(s), launch wind from {levels[0][2]:g}°"
+             f" / speeds vary together +/- {summary['Wind ± (%)']:g}%. See trial CSV for levels.", 10)
+    else:
+        text(38, 137, "Wind, structural mass and parachute Cd use independent uniform draws within the stated ranges.", 10)
     flagged = int(df.warnings.astype(bool).sum())
     text(38, 115, f"Import warnings: {import_warnings}     /     Trials with warnings: {flagged:,} of {n:,}. Review warnings in the dashboard.",
          10, RED if flagged or import_warnings else MUTED, True)

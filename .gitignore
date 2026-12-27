@@ -2,3 +2,13 @@
 __pycache__/
 *.log
 .runtime/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.ork
+recovery.csv
+comparison.csv
+recovery-report.pdf
+*.pem
+*.key

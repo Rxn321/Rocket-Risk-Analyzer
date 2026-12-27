@@ -82,7 +82,11 @@ def render(df, radius, lat, lon, key, u=METRIC):
     extent = max(radius, df.drift.max(), 1) * 1.25
     fig = chart(df, radius, lat, lon, extent, heat, u)
     with st.spinner("Loading map imagery..."):
-        layer, missing, total = mosaic(lat, lon, extent)
+        try:
+            layer, missing, total = mosaic(lat, lon, extent)
+        except ValueError:
+            st.warning("Map extent too large. Use the local landing plot.")
+            return
     if missing < total:
         fig.add_layout_image(layer)
     if missing:

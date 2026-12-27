@@ -4,11 +4,18 @@ INPUTS = {"wind": "Mean wind", "structure_kg": "Structural mass",
           "parachute_cd": "Parachute Cd"}
 
 
+def inputs(df):
+    if "wind_factor" in df:
+        return {"wind_factor": "Wind speed scale", **{k: v for k, v in INPUTS.items() if k != "wind"}}
+    return INPUTS
+
+
 def rankings(df, outcome):
     """Spearman correlations with average ranks for tied observations."""
-    ranks = df[[*INPUTS, outcome]].rank()
-    scores = ranks[list(INPUTS)].corrwith(ranks[outcome]).dropna().clip(-1, 1)
-    return scores.rename(index=INPUTS).sort_values(key=abs)
+    names = inputs(df)
+    ranks = df[[*names, outcome]].rank()
+    scores = ranks[list(names)].corrwith(ranks[outcome]).dropna().clip(-1, 1)
+    return scores.rename(index=names).sort_values(key=abs)
 
 
 def chart(scores):

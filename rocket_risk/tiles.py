@@ -13,9 +13,17 @@ SATELLITE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imag
 @lru_cache(maxsize=96)
 def fetch(z, x, y):
     url = SATELLITE_URL.format(z=z, x=x, y=y)
-    response = requests.get(url, timeout=(3, 5))
-    response.raise_for_status()
-    image = Image.open(BytesIO(response.content))
+    with requests.get(url, timeout=(3, 5), stream=True, allow_redirects=False,
+                      headers={"Accept-Encoding": "identity"}) as response:
+        if response.status_code != 200 or response.headers.get("Content-Encoding", "identity") != "identity":
+            raise ValueError("Unexpected imagery response")
+        limit = 1024 * 1024
+        content = bytearray()
+        for chunk in response.iter_content(65536):
+            if len(content) + len(chunk) > limit:
+                raise ValueError("Oversized map tile")
+            content.extend(chunk)
+    image = Image.open(BytesIO(content), formats=("JPEG", "PNG"))
     if image.size != (256, 256):
         raise ValueError("Unexpected map tile dimensions")
     return image.convert("RGB")
@@ -32,6 +40,8 @@ def mosaic(lat, lon, extent):
     left, top = floor(cx-extent/tile_m), floor(cy-extent/tile_m)
     cols = floor(cx+extent/tile_m)-left+1
     rows = floor(cy+extent/tile_m)-top+1
+    if cols * rows > 16:
+        raise ValueError("Map extent exceeds the snapshot limit.")
     image = Image.new("RGB", (256*cols, 256*rows), "#28394b")
     missing = 0
     with ThreadPoolExecutor(max_workers=6) as pool:

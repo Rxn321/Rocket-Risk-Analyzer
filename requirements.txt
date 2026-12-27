@@ -7,3 +7,4 @@ requests==2.34.2
 pillow==13.0.0
 reportlab==5.2.0
 geonamescache==3.0.2
+defusedxml==0.7.1
