@@ -1,10 +1,10 @@
-﻿import hashlib
+import hashlib
 
 import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-from rocket_risk import comparison, engine, failures, geography, sensitivity
+from rocket_risk import report, comparison, engine, failures, geography, sensitivity
 from rocket_risk.envelopes import CHANNELS, Envelopes
 
 st.set_page_config(page_title="Rocket Risk Analyzer", layout="wide")
@@ -90,6 +90,19 @@ passed = ~(outside | fast)
 df["status"] = passed.map({True:"Within both limits", False:"Limit exceeded"})
 df["reason"] = failures.classify(outside, fast)
 series = failures.convergence(passed)
+summary = {
+
+    **comparison.summarize(df, radius, limit),
+    "Design": str(doc.getRocket().getName()),
+    "File": file.name if file else "Bundled example",
+    "Simulation": str(sim.getName()),
+    "Parachute": str(chutes[chute_idx].getName()) if chutes else "None",
+    "Min wind (m/s)": max(0., base-spread),
+    "Max wind (m/s)": base+spread,
+    "Mass ± (%)": mass_pct,
+    "Cd ± (%)": cd_pct,
+    "Seed": seed,
+}
 a,b,c = st.columns(3)
 a.metric("Within both limits", f"{passed.mean():.1%}")
 a.caption(f"95% sampling interval {series[2][-1]:.1%} to {series[3][-1]:.1%}")
@@ -105,6 +118,13 @@ fig.add_shape(type="circle", x0=-radius, y0=-radius, x1=radius, y1=radius,
               line=dict(color="#8192a5", dash="dot"))
 fig.add_scatter(x=[0], y=[0], mode="markers", marker=dict(symbol="cross",size=12), name="Launch")
 fig.update_yaxes(scaleanchor="x", scaleratio=1)
+pdf = report.build_pdf(df, summary, mass_g=engine.structure_mass(sim)*1000,
+                       diameter_cm=chutes[chute_idx].getDiameter()*100 if chutes else None,
+                       cd=chutes[chute_idx].getCD() if chutes else None,
+                       import_warnings=len(warnings))
+st.download_button("Download PDF report", pdf, "recovery-report.pdf", "application/pdf",
+                   on_click="ignore")
+
 landing, breakdown, curves, sensitivity_tab, compare = st.tabs(
     ["Landing map", "Failure analysis", "Flight envelopes", "Sensitivity", "Compare designs"])
 with breakdown:
@@ -145,15 +165,4 @@ st.download_button("Export trials", df.to_csv(index=False), "recovery.csv", "tex
 st.dataframe(df)
 
 with compare:
-    comparison.render({
-        **comparison.summarize(df, radius, limit),
-        "Design": str(doc.getRocket().getName()),
-        "File": file.name if file else "Bundled example",
-        "Simulation": str(sim.getName()),
-        "Parachute": str(chutes[chute_idx].getName()) if chutes else "None",
-        "Min wind (m/s)": max(0., base-spread),
-        "Max wind (m/s)": base+spread,
-        "Mass ± (%)": mass_pct,
-        "Cd ± (%)": cd_pct,
-        "Seed": seed,
-    })
+    comparison.render(summary)

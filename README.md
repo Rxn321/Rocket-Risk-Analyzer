@@ -39,7 +39,7 @@ From the project root with the virtual environment installed, run each check
 in its own Python process so the engine and dashboard can each start Java.
 
 ```powershell
-foreach ($check in 'test_envelopes','test_failures','test_sensitivity','test_geography','test_engine','smoke') {
+foreach ($check in 'test_envelopes','test_failures','test_sensitivity','test_geography','test_report','test_engine','smoke') {
     .\.venv\Scripts\python.exe -m "tests.$check"
     if ($LASTEXITCODE -ne 0) { throw "$check failed" }
 }
@@ -122,3 +122,12 @@ The overlay uses [OpenRocket east/north offsets](https://github.com/openrocket/o
 and a spherical Earth approximation. Editing the origin moves the overlay
 without rerunning the simulation. For new flight conditions edit the file
 and rerun. The heatmap shows relative density at the current zoom.
+
+### PDF recovery report
+
+After a batch completes, select **Download PDF report** above the result tabs.
+The single-page PDF summarizes that batch, including the file and design names,
+limits, sampling settings, warning counts, local landing positions and failures.
+It uses the completed trials without running more simulations or requesting map
+tiles. The plot colors reflect both recovery checks. Review warnings and export
+the CSV separately for trial details. The report does not certify a flight.
