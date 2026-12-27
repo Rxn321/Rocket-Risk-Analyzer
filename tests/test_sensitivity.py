@@ -1,5 +1,5 @@
-﻿import pandas as pd
-from sensitivity import rankings
+import pandas as pd
+from rocket_risk.sensitivity import rankings
 
 def test_rankings():
     df = pd.DataFrame(dict(wind=[1,2,2,4], structure_kg=[4,3,3,1],

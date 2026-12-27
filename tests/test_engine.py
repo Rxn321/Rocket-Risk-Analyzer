@@ -1,8 +1,11 @@
-﻿import engine
+from rocket_risk import engine
 
 
 def test_example():
     doc, warnings = engine.load(engine.example())
+    # Preset-bearing files ask for the DAO even when the example does not.
+    app = engine.jpype.JPackage("info").openrocket.core.startup.Application
+    assert app.getComponentPresetDao().listAll().size() > 0
     sim = doc.getSimulation(0)
     print(sim.getOptions().getWindModelType(), warnings)
     rows = list(engine.flights(sim, 3, 1., 3., 42))

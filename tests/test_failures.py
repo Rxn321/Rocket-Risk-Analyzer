@@ -1,5 +1,5 @@
-﻿import numpy as np
-from failures import classify, convergence, warning_counts, REASONS
+import numpy as np
+from rocket_risk.failures import classify, convergence, warning_counts, REASONS
 
 
 def test_failures():

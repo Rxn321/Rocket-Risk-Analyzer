@@ -1,5 +1,5 @@
-﻿import numpy as np
-from envelopes import Envelopes
+import numpy as np
+from rocket_risk.envelopes import Envelopes
 
 
 def test_landing():

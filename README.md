@@ -18,8 +18,25 @@ py -3.12 -m venv .venv
 .\run.cmd
 ```
 
-Run test_engine.py and smoke.py with the virtual environment's Python for the
-engine and dashboard checks. JPype calls the installed OpenRocket core directly.
+### Project layout
+
+- `run.cmd` launches the Windows app via `python -m rocket_risk`.
+- `app.py` defines the Streamlit dashboard.
+- `rocket_risk/` contains the launcher, OpenRocket integration and analysis modules.
+- `tests/` contains engine, analysis and dashboard checks.
+- `.runtime/` holds local diagnostics and logs excluded from Git.
+
+### Run checks
+
+From the project root with the virtual environment installed, run each check
+in its own Python process so the engine and dashboard can each start Java.
+
+```powershell
+foreach ($check in 'test_envelopes','test_failures','test_sensitivity','test_geography','test_engine','smoke') {
+    .\.venv\Scripts\python.exe -m "tests.$check"
+    if ($LASTEXITCODE -ne 0) { throw "$check failed" }
+}
+```
 
 ### Scope
 
@@ -74,3 +91,26 @@ The convergence plot uses pointwise 95% Wilson intervals for independent
 binary outcomes under the selected sampling assumptions. These intervals
 exclude model error and are not a guarantee of flight safety. Run
 test_failures.py for classification, warning and interval checks.
+
+### Compare designs
+
+Run a batch, open **Compare designs**, name the run and choose **Save for comparison**.
+Change the settings or upload another file in the same browser session, run the
+next batch and save it under another name. The comparison table places runs
+side by side. Export the CSV before refreshing or closing the tab. Only summary
+values are saved in session memory. Export individual trials separately.
+
+Keep recovery limits, wind ranges, uncertainty percentages, trial counts and seeds
+consistent when comparing designs. The dashboard flags differences in these fields.
+The same seed repeats input draws but does not guarantee identical engine behavior.
+
+### Geographic landing map
+
+Under Landing map, enable Show geographic map to load online tiles. The
+[Plotly basemaps](https://plotly.com/python/tile-map-layers/) request imagery
+from external services for the visible region. Leave this off for local plots.
+Check the launch coordinates because the file may contain defaults.
+The overlay uses [OpenRocket east/north offsets](https://github.com/openrocket/openrocket/blob/release-24.12/core/src/main/java/info/openrocket/core/util/GeodeticComputationStrategy.java)
+and a spherical Earth approximation. Editing the origin moves the overlay
+without rerunning the simulation. For new flight conditions edit the file
+and rerun. The heatmap shows relative density at the current zoom.

@@ -26,6 +26,23 @@ from math import isfinite, hypot
 lock = RLock()
 
 
+def bind_presets(core):
+    """Expose the headless core database through the DAO used by the .ork loader."""
+    app = core.startup.Application
+    injector = app.getInjector()
+    dao = core.database.ComponentPresetDao.class_
+    guice = jpype.JPackage("com").google.inject
+    if injector.getExistingBinding(guice.Key.get(dao)) is not None:
+        return
+    database = injector.getInstance(core.database.ComponentPresetDatabase.class_)
+
+    def configure(binder):
+        binder.bind(dao).toInstance(database)
+
+    module = jpype.JProxy(guice.Module, dict(configure=configure))
+    app.setInjector(injector.createChildInjector(module))
+
+
 def load(data):
     with lock, TemporaryDirectory() as folder:
         if not jpype.isJVMStarted():
@@ -33,6 +50,7 @@ def load(data):
         core = jpype.JPackage("info").openrocket.core
         if not core.startup.OpenRocketCore.isInitialized():
             core.startup.OpenRocketCore.initialize()
+        bind_presets(core)
         path = Path(folder) / "design.ork"
         path.write_bytes(data)
         loader = core.file.GeneralRocketLoader(jpype.java.io.File(str(path)))

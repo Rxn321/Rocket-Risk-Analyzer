@@ -1,9 +1,11 @@
+﻿import hashlib
+
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import failures
-import sensitivity
-import engine
+
+from rocket_risk import comparison, engine, failures, geography, sensitivity
+from rocket_risk.envelopes import CHANNELS, Envelopes
 
 st.set_page_config(page_title="Rocket Risk Analyzer", layout="wide")
 st.caption("Rocket Risk Analyzer    /    OPENROCKET 24.12")
@@ -58,8 +60,6 @@ with st.sidebar.form("settings"):
     radius = st.number_input("Recovery radius (m)", 1., value=25.)
     limit = st.number_input("Max impact speed (m/s)", 0., value=6.)
     run = st.form_submit_button("Run simulations", type="primary")
-import hashlib
-from envelopes import Envelopes, CHANNELS
 
 settings = (hashlib.sha256(source).digest(), idx, chute_idx, mass_pct, cd_pct,
             spread, count, seed, radius, limit)
@@ -79,6 +79,7 @@ if run:
     progress.empty()
     st.session_state.batch = settings, rows, profiles
 if "batch" not in st.session_state or st.session_state.batch[0] != settings:
+    comparison.render()
     st.write("Review the settings in the sidebar, then select **Run simulations**.")
     st.stop()
 _, rows, profiles = st.session_state.batch
@@ -104,10 +105,14 @@ fig.add_shape(type="circle", x0=-radius, y0=-radius, x1=radius, y1=radius,
               line=dict(color="#8192a5", dash="dot"))
 fig.add_scatter(x=[0], y=[0], mode="markers", marker=dict(symbol="cross",size=12), name="Launch")
 fig.update_yaxes(scaleanchor="x", scaleratio=1)
-landing, breakdown, curves, sensitivity_tab = st.tabs(["Landing map", "Failure analysis", "Flight envelopes", "Sensitivity"])
+landing, breakdown, curves, sensitivity_tab, compare = st.tabs(
+    ["Landing map", "Failure analysis", "Flight envelopes", "Sensitivity", "Compare designs"])
 with breakdown:
     failures.render(df, radius, limit, series)
-landing.plotly_chart(fig)
+with landing:
+    geography.render(df, radius, opts.getLaunchLatitude(), opts.getLaunchLongitude(),
+                     f"{settings[0].hex()}-{idx}")
+    st.plotly_chart(fig)
 with sensitivity_tab:
     st.subheader("Which inputs track recovery outcomes?")
     st.write("Inputs are ranked by the strength of their Spearman correlation. Positive values mean higher inputs tend to accompany higher outcomes. Negative values mean the opposite.")
@@ -138,3 +143,17 @@ with curves:
 st.caption("Distances in metres and speeds in m/s. The seed repeats sampled inputs. Flight outputs may vary.")
 st.download_button("Export trials", df.to_csv(index=False), "recovery.csv", "text/csv", on_click="ignore")
 st.dataframe(df)
+
+with compare:
+    comparison.render({
+        **comparison.summarize(df, radius, limit),
+        "Design": str(doc.getRocket().getName()),
+        "File": file.name if file else "Bundled example",
+        "Simulation": str(sim.getName()),
+        "Parachute": str(chutes[chute_idx].getName()) if chutes else "None",
+        "Min wind (m/s)": max(0., base-spread),
+        "Max wind (m/s)": base+spread,
+        "Mass ± (%)": mass_pct,
+        "Cd ± (%)": cd_pct,
+        "Seed": seed,
+    })
