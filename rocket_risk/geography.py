@@ -1,9 +1,10 @@
-"""Geographic display of OpenRocket's local east/north offsets."""
+﻿"""Geographic display of OpenRocket's local east/north offsets."""
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
 from .tiles import mosaic
+from . import location, theme
 
 EARTH_M = 6371008.8
 
@@ -64,11 +65,17 @@ def render(df, radius, lat, lon, key):
     if not st.toggle("Show geographic map", key=f"map-{key}"):
         return
     st.caption("Verify the file coordinates before relying on the overlay. Moving the map origin only repositions the plotted results.")
+    origin = (lat, lon)
     left, right = st.columns(2)
     lat = left.number_input("Launch latitude (°)", -85., 85., float(np.clip(lat,-85,85)),
                             format="%.6f", step=.001, key=f"lat-{key}")
     lon = right.number_input("Launch longitude (°)", -180., 180., float(lon),
                              format="%.6f", step=.001, key=f"lon-{key}")
+    name, country, km = location.nearest(lat, lon)
+    source = "File coordinates" if origin == (lat, lon) else "Adjusted display location"
+    st.markdown(f"**Map center** · {location.coordinates(lat, lon)}")
+    st.caption(f"{source} · Nearest listed town is {name}, {country} ({km:.1f} km away). "
+               "Place names from [GeoNames](https://www.geonames.org/).")
     layer = st.selectbox("Landing layer", ["Points", "Heatmap"])
     heat = layer == "Heatmap"
     extent = max(radius, df.drift.max(), 1) * 1.25
@@ -80,7 +87,7 @@ def render(df, radius, lat, lon, key):
     if missing:
         st.warning(f"{missing} of {total} tiles unavailable. Dark areas show only the local overlay.")
         st.button("Retry imagery")
-    st.plotly_chart(fig, key="landing-geographic", theme=None,
+    theme.plot(fig, key="landing-geographic", theme=None,
                     config={"scrollZoom": True, "displaylogo": False})
     st.caption("Satellite imagery by Esri World Imagery")
     st.caption("North up. Scroll to zoom within this snapshot. Double-click to reset.")

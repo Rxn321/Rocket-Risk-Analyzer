@@ -131,3 +131,15 @@ limits, sampling settings, warning counts, local landing positions and failures.
 It uses the completed trials without running more simulations or requesting map
 tiles. The plot colors reflect both recovery checks. Review warnings and export
 the CSV separately for trial details. The report does not certify a flight.
+
+### Display and map location
+
+Use **Dark mode** in the sidebar to switch themes for this browser session.
+The PDF retains a light background for printing. Open **Landing map** and
+enable **Show geographic map** to see the map center in degrees and the nearest
+listed town, country and approximate straight-line distance. The town label
+is a reference point, not a verified address or jurisdiction.
+
+Place names come from [GeoNames](https://www.geonames.org/) via geonamescache
+using its cities1000 dataset, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The lookup runs locally. Satellite imagery still requires external tile requests.

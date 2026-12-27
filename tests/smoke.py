@@ -15,12 +15,17 @@ df = next(t.value for t in app.dataframe if "trial" in t.value.columns)
 assert df.structure_kg.nunique() > 1 and df.parachute_cd.nunique() > 1
 next(x for x in app.selectbox if x.label == "Inspect a failed trial").select(int(df.trial.iloc[1])).run()
 assert not app.exception and df.equals(next(t.value for t in app.dataframe if "trial" in t.value.columns))
-app.toggle[0].set_value(True).run()
+app.sidebar.toggle[0].set_value(True).run()
+assert app.session_state["dark_mode"] and not app.exception
+assert df.equals(next(t.value for t in app.dataframe if "trial" in t.value.columns))
+app.main.toggle[0].set_value(True).run()
+assert any("France" in item.value for item in app.caption)
 assert all(widget.label != "Basemap" for widget in app.selectbox)
 assert not app.exception and len(app.get("plotly_chart")) == 9
 next(x for x in app.selectbox if x.label == "Landing layer").select("Heatmap").run()
 assert not app.exception and len(app.get("plotly_chart")) == 9
-app.toggle[0].set_value(False).run()
+app.main.toggle[0].set_value(False).run()
+app.sidebar.toggle[0].set_value(False).run()
 
 def save_run(name):
     app.text_input[0].set_value(name)

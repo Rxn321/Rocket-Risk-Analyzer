@@ -1,10 +1,15 @@
-import numpy as np
+﻿import numpy as np
 import pandas as pd
 
 from rocket_risk.geography import project, chart
+from rocket_risk.location import coordinates, nearest
 
 
 def test_projection():
+    town, country, km = nearest(45., 0.)
+    assert country == "France" and town and 1 < km < 2
+    assert "S" in coordinates(-12, -80) and "W" in coordinates(-12, -80)
+    assert nearest(0, 180)[:2] == nearest(0, -180)[:2]
     lat, lon = project(45., -80., [0, 100, 0], [0, 0, 100])
     assert np.allclose([lat[0], lon[0]], [45., -80.])
     assert np.isclose(lon[1] + 80, .001272, atol=.000001)

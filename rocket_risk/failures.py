@@ -1,8 +1,10 @@
-﻿from collections import Counter
+from collections import Counter
 
 import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
+
+from . import theme
 
 REASONS = ["Outside radius only", "Above speed only", "Both limits"]
 
@@ -54,7 +56,7 @@ def render(df, radius, limit, series):
                           text=counts.values, textposition="outside", cliponaxis=False))
         chart.update_layout(height=220, margin=dict(t=12,b=18,r=35),
                             xaxis_title="Trials", yaxis_autorange="reversed")
-        left.plotly_chart(chart)
+        theme.plot(chart, target=left)
         with right:
             inspect_trial(failed, radius, limit)
     st.subheader("OpenRocket warnings")
@@ -79,6 +81,6 @@ def render(df, radius, limit, series):
                                      "%{customdata[0]:.1%} to %{customdata[1]:.1%}<extra></extra>"))
     chart.update_layout(height=330, xaxis_title="Completed trials",
                         yaxis=dict(tickformat=".0%", range=[0,1]), margin=dict(t=15))
-    st.plotly_chart(chart)
+    theme.plot(chart)
     st.caption("Pointwise intervals describe sampling uncertainty assuming independent trials. "
                "They exclude errors in the model and input assumptions.")
